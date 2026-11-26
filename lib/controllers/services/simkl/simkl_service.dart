@@ -1,7 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'dart:io';
 import 'dart:convert';
 import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
@@ -896,7 +895,7 @@ class SimklService extends GetxController
               }));
     Logger.i(response.body);
 
-    snackBar('${isMovie ? "Movie" : "Series"} Deleted Successfully');
+    snackBar(Get.context!.l10n.deletedSuccessfully((isMovie ? "Movie" : "Series").toString()));
     currentMedia.value = TrackedMedia();
     fetchUserMovieList();
     fetchUserSeriesList();
@@ -928,25 +927,15 @@ class SimklService extends GetxController
 
   @override
   Future<void> login(BuildContext context) async {
-    final isDesktop =
-        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final selectedMethod = await showLoginMethodSheet(
+      context: context,
+      title: context.l10n.loginToSimkl,
+      serviceName: 'Simkl',
+      showTokenOption: false,
+    );
 
-    bool forceWebAuth = false;
-    if (!isDesktop) {
-      final selectedMethod = await AnymeXSheet.custom<String>(
-        loginSheetHelper(
-          context: context,
-          title: context.l10n.loginToSimkl,
-          serviceName: 'Simkl',
-          showTokenOption: false,
-        ),
-        context,
-        showDragHandle: true,
-      );
-
-      if (selectedMethod == null || !context.mounted) return;
-      forceWebAuth = selectedMethod == 'browser_external';
-    }
+    if (selectedMethod == null || !context.mounted) return;
+    final forceWebAuth = selectedMethod == 'browser_external';
 
     final clientId = dotenv.env['SIMKL_CLIENT_ID'];
 
@@ -1020,10 +1009,10 @@ class SimklService extends GetxController
       AuthKeys.simklAuthToken.set(token);
       isLoggedIn.value = true;
       await fetchUserInfo();
-      snackBar("Simkl Logined Successfully!");
+      snackBar(Get.context!.l10n.simklLoginedSuccessfully);
     } else {
       Logger.i('${req.statusCode}: ${req.body}');
-      snackBar("Yep, Failed");
+      snackBar(Get.context!.l10n.yepFailed);
     }
   }
 
@@ -1063,7 +1052,7 @@ class SimklService extends GetxController
       fetchUserMovieList();
       fetchUserSeriesList();
     } else {
-      snackBar("User Info Fetching Failed!");
+      snackBar(Get.context!.l10n.userInfoFetchingFailed);
     }
   }
 

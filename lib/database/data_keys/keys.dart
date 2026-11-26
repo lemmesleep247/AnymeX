@@ -79,6 +79,7 @@ enum PlayerUiKeys {
   brightnessGestureWidth,
   volumeGestureWidth,
   progressSliderStyle,
+  overrideSliderTheme,
 }
 
 enum ReaderKeys {
@@ -103,6 +104,8 @@ enum ReaderKeys {
   colorFilterEnabled,
   colorFilterValue,
   colorFilterMode,
+  enhanceColorsEnabled,
+  enhanceColorsProfile,
   grayscaleEnabled,
   invertColorsEnabled,
   readerTheme,
@@ -264,6 +267,7 @@ enum PlayerSettingsKeys {
   autoSkipED,
   autoSkipOnce,
   autoSkipRecap,
+  enableAniSkip,
   enableSwipeControls,
   markAsCompleted,
   transitionSubtitle,
@@ -370,6 +374,7 @@ enum CommentKeys {
 }
 
 enum NetworkKeys {
+  enableDoh,
   customDnsUrl,
   proxyUrl,
   verifyTls,

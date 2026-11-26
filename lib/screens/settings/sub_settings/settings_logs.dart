@@ -24,6 +24,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final Set<int> _expandedEntries = <int>{};
+  final Set<int> _expandedMessages = <int>{};
 
   StreamSubscription<LogEntry>? _logSubscription;
   StreamSubscription<void>? _clearSubscription;
@@ -31,18 +32,21 @@ class _SettingsLogsState extends State<SettingsLogs> {
   String _searchQuery = '';
   bool _autoScroll = true;
   bool _isUserScrolling = false;
+  bool _isLoadingLogs = true;
+  int _loadedSequenceCutoff = 0;
 
   @override
   void initState() {
     super.initState();
-    _allLogs.addAll(Logger.recentLogs);
+    _loadInitialLogs();
     _logSubscription = Logger.liveStream.listen((entry) {
       if (!mounted) return;
+      if (_isLoadingLogs) return;
+      if (entry.sequenceId != null && entry.sequenceId! <= _loadedSequenceCutoff) {
+        return;
+      }
       setState(() {
         _allLogs.add(entry);
-        if (_allLogs.length > Logger.maxMemoryLogs) {
-          _allLogs.removeAt(0);
-        }
       });
       if (_autoScroll && !_isUserScrolling) {
         _scrollToBottom();
@@ -54,10 +58,31 @@ class _SettingsLogsState extends State<SettingsLogs> {
       setState(() {
         _allLogs.clear();
         _expandedEntries.clear();
+        _expandedMessages.clear();
       });
     });
 
     _scrollController.addListener(_onScroll);
+  }
+
+  Future<void> _loadInitialLogs() async {
+    final snapshotSeq = Logger.totalLoggedCount;
+    final fileLogs = await Logger.readAllFileLogs();
+    if (!mounted) return;
+    final postReadLive = Logger.recentLogs
+        .where((e) => e.sequenceId != null && e.sequenceId! > snapshotSeq)
+        .toList();
+    setState(() {
+      _allLogs
+        ..clear()
+        ..addAll(fileLogs)
+        ..addAll(postReadLive);
+      _loadedSequenceCutoff = Logger.totalLoggedCount;
+      _isLoadingLogs = false;
+    });
+    if (_autoScroll) {
+      _scrollToBottom();
+    }
   }
 
   @override
@@ -189,8 +214,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
               ),
               AnymeXTile(
                 icon: HugeIcons.strokeRoundedDelete02,
-                title: 'Clear Stored Log Files',
-                subtitle: 'Reset in-memory and disk log files',
+                title: context.l10n.clearStoredLogFiles,
+                subtitle: context.l10n.resetInMemoryAndDiskLogFiles,
                 onTap: () async {
                   await Logger.clearLogs();
                   Get.back();
@@ -326,6 +351,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
     final color = _levelColor(entry.level, theme);
     final hasDetails = entry.error != null || entry.stackTrace != null;
     final isExpanded = _expandedEntries.contains(index);
+    final isMessageExpanded = _expandedMessages.contains(index);
+    final isLongMessage =
+        '\n'.allMatches(entry.message).length >= 4 || entry.message.length > 220;
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final h = isDesktop ? 24.0 : 16.0;
 
@@ -341,6 +369,15 @@ class _SettingsLogsState extends State<SettingsLogs> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
+        onLongPress: () {
+          Clipboard.setData(ClipboardData(text: entry.toFormattedString()));
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(context.l10n.logsCopiedToClipboard),
+              duration: const Duration(seconds: 1),
+            ),
+          );
+        },
         onTap: hasDetails
             ? () {
                 setState(() {
@@ -414,8 +451,12 @@ class _SettingsLogsState extends State<SettingsLogs> {
                 ],
               ),
               const SizedBox(height: 6),
-              SelectableText(
+              AnymeXText(
                 entry.message,
+                maxLines: isLongMessage && !isMessageExpanded ? 4 : null,
+                overflow: isLongMessage && !isMessageExpanded
+                    ? TextOverflow.ellipsis
+                    : TextOverflow.visible,
                 style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12,
@@ -423,6 +464,28 @@ class _SettingsLogsState extends State<SettingsLogs> {
                   height: 1.35,
                 ),
               ),
+              if (isLongMessage) ...[
+                const SizedBox(height: 4),
+                GestureDetector(
+                  onTap: () {
+                    setState(() {
+                      if (isMessageExpanded) {
+                        _expandedMessages.remove(index);
+                      } else {
+                        _expandedMessages.add(index);
+                      }
+                    });
+                  },
+                  child: AnymeXText(
+                    isMessageExpanded ? 'Show less' : 'Read more',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ],
               if (hasDetails && isExpanded) ...[
                 const SizedBox(height: 8),
                 Container(
@@ -461,9 +524,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
                               }
                               Clipboard.setData(ClipboardData(text: text.toString()));
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Error copied to clipboard'),
-                                  duration: Duration(seconds: 1),
+                                SnackBar(
+                                  content: Text(context.l10n.errorCopiedToClipboard),
+                                  duration: const Duration(seconds: 1),
                                 ),
                               );
                             },
@@ -492,7 +555,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
                       ),
                       const SizedBox(height: 6),
                       if (entry.error != null)
-                        SelectableText(
+                        AnymeXText(
                           '${entry.error}',
                           style: TextStyle(
                             fontFamily: 'monospace',
@@ -502,7 +565,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
                         ),
                       if (entry.stackTrace != null) ...[
                         const SizedBox(height: 6),
-                        SelectableText(
+                        AnymeXText(
                           '${entry.stackTrace}',
                           style: TextStyle(
                             fontFamily: 'monospace',
@@ -570,7 +633,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: _autoScroll ? 'Auto-scroll On' : 'Auto-scroll Off',
+            tooltip: _autoScroll ? context.l10n.autoScrollOn : context.l10n.autoScrollOff,
             icon: Icon(
               Icons.vertical_align_bottom_rounded,
               color: _autoScroll
@@ -584,7 +647,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
             },
           ),
           IconButton(
-            tooltip: 'Copy Logs',
+            tooltip: context.l10n.copyLogs,
             icon: const Icon(HugeIcons.strokeRoundedCopy01, size: 20),
             onPressed: () => Logger.copyLogs(
               filterLevel: _selectedLevel,
@@ -592,17 +655,17 @@ class _SettingsLogsState extends State<SettingsLogs> {
             ),
           ),
           IconButton(
-            tooltip: 'Share Logs',
+            tooltip: context.l10n.shareLogs,
             icon: const Icon(HugeIcons.strokeRoundedShare08, size: 20),
             onPressed: () => Logger.share(),
           ),
           IconButton(
-            tooltip: 'Clear Logs',
+            tooltip: context.l10n.clearLogs,
             icon: const Icon(HugeIcons.strokeRoundedDelete02, size: 20),
             onPressed: () async => await Logger.clearLogs(),
           ),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: context.l10n.settings,
             icon: const Icon(HugeIcons.strokeRoundedSettings01, size: 20),
             onPressed: _showSettingsSheet,
           ),
@@ -611,6 +674,13 @@ class _SettingsLogsState extends State<SettingsLogs> {
       body: Builder(
         builder: (ctx) {
           final topPadding = AnymeXHeaderScope.of(ctx);
+
+          if (_isLoadingLogs) {
+            return Padding(
+              padding: EdgeInsets.only(top: topPadding),
+              child: const Center(child: CircularProgressIndicator()),
+            );
+          }
 
           if (logs.isEmpty) {
             return Padding(
