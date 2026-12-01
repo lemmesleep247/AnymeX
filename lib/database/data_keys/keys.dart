@@ -264,6 +264,7 @@ enum DynamicKeys {
   offlineVideoProgress,
   stickySource,
   stickyServer,
+  legacyVideoFetcher,
   trackBindings;
 
   T get<T>(dynamic id, [T? defaultValue]) {
@@ -321,6 +322,7 @@ enum PlayerSettingsKeys {
   useMediaSession,
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
+  pauseOnPaneOpen,
 }
 
 enum UISettingsKeys {
