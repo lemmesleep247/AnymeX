@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:rhttp/rhttp.dart';
@@ -216,6 +217,9 @@ void main(List<String> args) async {
         errorMessage: 'Failed to migrate novel reader settings');
 
     HttpOverrides.global = MyHttpoverrides();
+
+    await safeCall(() => AnilistBackgroundSync.init(),
+        errorMessage: 'Failed to initialize background sync');
 
     _initializeGetxController();
 
@@ -455,7 +459,7 @@ class _MainAppState extends State<MainApp> {
               _showMainApp ? const FilterScreen() : const AnymeXSplashScreen(),
           builder: (context, child) {
             if (child == null) return const SizedBox.shrink();
-            final isDesktop = Platform.isWindows;
+            final isDesktop = AnymeXTitleBar.isSupported;
             final userScale = themeCtrl.fontScale;
             final isDefaultScale = (userScale - 1.0).abs() < 0.001;
 
@@ -477,7 +481,21 @@ class _MainAppState extends State<MainApp> {
             final content = isDesktop
                 ? Stack(
                     children: [
-                      RepaintBoundary(child: child),
+                      ValueListenableBuilder<bool>(
+                        valueListenable: AnymeXTitleBar.isFullScreen,
+                        builder: (context, isFullScreen, bodyChild) {
+                          final mq = MediaQuery.of(context);
+                          return MediaQuery(
+                            data: mq.copyWith(
+                              padding: mq.padding.copyWith(
+                                top: isFullScreen ? 0.0 : 40.0,
+                              ),
+                            ),
+                            child: bodyChild!,
+                          );
+                        },
+                        child: RepaintBoundary(child: child),
+                      ),
                       Positioned(
                         top: 0,
                         left: 0,
