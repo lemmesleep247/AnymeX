@@ -67,6 +67,7 @@ class SearchPage extends StatefulWidget {
   final bool isManga;
   final ItemType? type;
   final Map<String, dynamic>? initialFilters;
+  final bool autoFocus;
 
   const SearchPage({
     super.key,
@@ -75,6 +76,7 @@ class SearchPage extends StatefulWidget {
     this.type,
     this.source,
     this.initialFilters,
+    this.autoFocus = false,
   });
 
   @override
@@ -193,6 +195,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _performSearch();
+      });
+    } else if (widget.autoFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _searchFocusNode.requestFocus();
+        }
       });
     }
   }
@@ -1122,11 +1130,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       );
     }
 
-    const types = <ItemType>[
-      ItemType.anime,
-      ItemType.manga,
-      ItemType.novel,
-    ];
+    const types = ItemType.values;
+    
     const tabIcons = <IconData?>[
       Icons.movie_creation_outlined,
       Icons.menu_book_outlined,
@@ -1185,6 +1190,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                       label:
                           '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
                       iconUrl: src.iconUrl,
+                      badgeIconUrl: src.managerIcon,
                       isSelected: _selectedSource?.id == src.id,
                       onTap: () {
                         setState(() {

@@ -35,12 +35,20 @@ enum General {
   joinDialogShowCount,
   wrongTitleIsCardView,
   showHomeContinueWatching,
+  hideWatchedContinueWatching,
+  homeCustomLists,
+  anilistHomeCustomLists,
+  malHomeTagLists,
+  showExtensionRepoBadge,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
   watchedAdsCount,
   appLanguageCode,
   appCountryCode,
+  titleLanguageOverride,
+  malIncludeNsfw,
+  malListSortOrder,
 }
 
 enum ThemeKeys {
@@ -383,6 +391,12 @@ enum UISettingsKeys {
   selectedEpisodeMetaSource,
   enableSeekPreview,
   seekPreviewFirstBootDetected,
+  anilistAnimeCarousels,
+  anilistMangaCarousels,
+  malAnimeCarousels,
+  malMangaCarousels,
+  simklMovieCarousels,
+  simklSeriesCarousels,
 }
 
 enum DownloadKeys {
@@ -412,6 +426,24 @@ enum CommentKeys {
   renderNameplates,
   renderProfileEffects,
   renderBanners,
+}
+
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
 }
 
 enum NetworkKeys {
