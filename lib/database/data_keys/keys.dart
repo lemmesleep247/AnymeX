@@ -4,6 +4,8 @@ export 'watchium_keys.dart';
 
 enum General {
   shouldAskForTrack,
+  autoSwitchToComplete,
+  promptToRateOnCompletion,
   hideAdultContent,
   searchIsAdult,
   uiScaler,
@@ -34,6 +36,7 @@ enum General {
   unifiedLibrary,
   joinDialogShowCount,
   wrongTitleIsCardView,
+  hiddenCustomLists,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
   homeCustomLists,
@@ -407,6 +410,7 @@ enum DownloadKeys {
   hlsParallelSegments,
   enableJxlCompression,
   hasSeenDownloadGuide,
+  hideAnimeFromGallery,
 }
 
 enum DiscordRpcKeys {
@@ -453,5 +457,14 @@ enum NetworkKeys {
   verifyTls,
   customUserAgent,
   fetchedUserAgent,
+}
+
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
 }
 
