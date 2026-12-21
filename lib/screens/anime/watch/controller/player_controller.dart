@@ -309,7 +309,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final Rx<bool> isChaptersPaneOpened = false.obs;
   final Rx<bool> isSpeedPaneOpened = false.obs;
   final Rx<bool> isWatchTogetherPaneOpened = false.obs;
-  final RxBool isTorrentFilesPaneOpened = false.obs;
   final RxBool isTorrentStream = false.obs;
   final Rx<TorrentInfo?> currentTorrentInfo = Rx<TorrentInfo?>(null);
   final Rx<TorrentFileStat?> currentTorrentFile = Rx<TorrentFileStat?>(null);
@@ -364,7 +363,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value ||
       isEpisodePaneOpened.value ||
       isChaptersPaneOpened.value ||
-      isTorrentFilesPaneOpened.value ||
       isWatchTogetherPaneOpened.value ||
       isSpeedPaneOpened.value ||
       isSettingsPaneOpened.value ||
@@ -862,7 +860,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     if (Platform.isAndroid || Platform.isIOS) {
       final defaultMode = playerSettings.defaultOrientation;
-      if (defaultMode == 'portrait' || playerSettings.defaultPortraitMode) {
+      if (defaultMode == 'portrait' ||
+          (defaultMode.isEmpty && playerSettings.defaultPortraitMode)) {
         isOrientationLocked.value = true;
         _applyOrientation(DeviceOrientation.portraitUp);
       } else if (defaultMode == 'landscape_left') {
@@ -902,7 +901,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           } else {
             if (y > 3.0) {
               targetOrientation = DeviceOrientation.portraitUp;
-            } else if (y < -3.0) {
+            } else if (y < -3.0 && !Platform.isIOS) {
               targetOrientation = DeviceOrientation.portraitDown;
             }
           }
@@ -926,7 +925,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     SystemChrome.setPreferredOrientations([
       if (allowPortrait) ...[
         DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
+        if (!Platform.isIOS) DeviceOrientation.portraitDown,
       ],
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -960,6 +959,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       );
       snackBar(Get.context!.l10n.orientationUnlocked);
     } else {
+      _applyOrientation(currentOrientation.value);
       snackBar(Get.context!.l10n.orientationLocked);
     }
   }
@@ -1273,9 +1273,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
     } else {
-      isTorrentStream.value = false;
-      currentTorrentInfo.value = null;
-      currentTorrentFile.value = null;
+      _syncExistingTorrentSession();
     }
 
     await _basePlayer.open(url, headers: headers, startPosition: startPosition);
@@ -1461,7 +1459,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isChaptersPaneOpened,
       isSpeedPaneOpened,
       isWatchTogetherPaneOpened,
-      isTorrentFilesPaneOpened,
     ], (_) => _handlePaneVisibilityChanged());
   }
 
@@ -1659,7 +1656,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       if ((errorStr.contains('Failed to open') || isNativePlayer) &&
           !errorStr.contains('.glsl') &&
           !errorStr.contains('Cannot open file')) {
-        snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
+        if (isOffline.value) {
+          snackBar('Failed to play local file: $errorStr');
+        } else {
+          snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
+        }
       }
     }));
 
@@ -1958,7 +1959,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value = false;
       isSpeedPaneOpened.value = false;
       isWatchTogetherPaneOpened.value = false;
-      isTorrentFilesPaneOpened.value = false;
       isSettingsPaneOpened.value = false;
       isCastPaneOpened.value = false;
       currentEpisode.value = episode;
@@ -2001,7 +2001,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value = false;
       isSpeedPaneOpened.value = false;
       isWatchTogetherPaneOpened.value = false;
-      isTorrentFilesPaneOpened.value = false;
       isSettingsPaneOpened.value = false;
       isCastPaneOpened.value = false;
       currentEpisode.value = episode;
@@ -2330,14 +2329,31 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
     } else {
-      isTorrentStream.value = false;
-      currentTorrentInfo.value = null;
-      currentTorrentFile.value = null;
+      _syncExistingTorrentSession();
     }
 
     await _basePlayer.open(url, headers: headers, startPosition: startPosition);
     await _basePlayer.setRate(_sessionSpeed);
     _autoSelectAudioTrack();
+  }
+
+  void _syncExistingTorrentSession() {
+    final video = selectedVideo.value;
+    final activeTorrent = TorrentService.instance.activeTorrent;
+    final activeFile = TorrentService.instance.activeFile;
+    final isResolvedTorrent = video != null &&
+        activeTorrent != null &&
+        activeFile != null &&
+        (video.quality == 'Torrent' || isTorrentUrl(video.originalUrl ?? ''));
+    if (isResolvedTorrent) {
+      isTorrentStream.value = true;
+      currentTorrentInfo.value = activeTorrent;
+      currentTorrentFile.value = activeFile;
+    } else {
+      isTorrentStream.value = false;
+      currentTorrentInfo.value = null;
+      currentTorrentFile.value = null;
+    }
   }
 
   Future<void> switchTorrentFile(TorrentFileStat file) async {
@@ -2427,7 +2443,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     try {
       unawaited(TorrentService.instance.stopStream());
     } catch (_) {}
-    isTorrentFilesPaneOpened.value = false;
     isTorrentStream.value = false;
     currentTorrentInfo.value = null;
     currentTorrentFile.value = null;
@@ -2441,7 +2456,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   void _revertOrientations() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (!Platform.isAndroid &&
+        !Platform.isIOS &&
+        AnymeXTitleBar.isFullScreen.value) {
       AnymeXTitleBar.setFullScreen(false);
     }
     SystemChrome.setPreferredOrientations([
@@ -3232,7 +3249,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     isSyncSubsPaneOpened.value = false;
     isSpeedPaneOpened.value = false;
     isWatchTogetherPaneOpened.value = false;
-    isTorrentFilesPaneOpened.value = false;
     isSettingsPaneOpened.value = false;
     isCastPaneOpened.value = false;
   }
