@@ -10,6 +10,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/base_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/screens/search/source_search_page.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -531,12 +532,16 @@ class SourceController extends GetxController implements BaseService {
         .filter()
         .serviceIndexEqualTo(idx)
         .mediaTypeIndexEqualTo(1)
-        .findAllSync();
+        .findAllSync()
+        .where((e) => !LocalLibraryPaths.isLocalMediaId(e.mediaId))
+        .toList();
     final mangaLibrary = isar.offlineMedias
         .filter()
         .serviceIndexEqualTo(idx)
         .mediaTypeIndexEqualTo(0)
-        .findAllSync();
+        .findAllSync()
+        .where((e) => !LocalLibraryPaths.isLocalMediaId(e.mediaId))
+        .toList();
 
     _homeSections.value = [
       buildSection(
@@ -566,12 +571,12 @@ class SourceController extends GetxController implements BaseService {
   Future<Media> fetchDetails(FetchDetailsParams params) async {
     final isAnime = lastUpdatedSource.value == 'ANIME';
     final source = isAnime ? activeSource.value! : activeMangaSource.value!;
-    final data = await source.methods.getDetail(DMedia.withUrl(params.id));
+    final data = await source.methods.getDetail(XMedia.withUrl(params.id));
 
     final map = data.toJson();
     map['id'] = params.id;
     cacheController.addCache(map, ServicesType.extensions);
-    return Media.froDMedia(data, isAnime ? ItemType.anime : ItemType.manga)
+    return Media.froXMedia(data, isAnime ? ItemType.anime : ItemType.manga)
       ..sourceId = source.id;
   }
 
@@ -582,7 +587,7 @@ class SourceController extends GetxController implements BaseService {
     final type = params.isManga ? ItemType.manga : ItemType.anime;
     return (await source!.methods.search(params.query, params.page, []))
         .list
-        .map((e) => Media.froDMedia(e, type)..sourceId = source.id)
+        .map((e) => Media.froXMedia(e, type)..sourceId = source.id)
         .toList();
   }
 

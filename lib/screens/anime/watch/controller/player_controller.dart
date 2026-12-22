@@ -2032,7 +2032,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       PlayerBottomSheets.showLoader();
 
       final data = await sourceController.activeSource.value!.methods
-          .getVideoList(d.DEpisode(
+          .getVideoList(d.XEpisode(
         episodeNumber: episode.number.toString(),
         url: episode.link,
         sortMap: episode.sortMap.isEmpty ? null : episode.sortMap,
@@ -2678,11 +2678,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _controlsTimer?.cancel();
       _hideVolumeIndicatorAfterDelay();
       _hideBrightnessIndicatorAfterDelay();
-
-      if (_wasControlsVisible && !showControls.value) {
-        toggleControls(val: true);
-      }
-
+      _wasControlsVisible = false;
       _resetAutoHideTimer();
     }
   }
