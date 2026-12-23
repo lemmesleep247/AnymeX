@@ -216,19 +216,23 @@ class _HomePageState extends State<HomePage> {
     required Settings settings,
   }) {
     final baseWidgets = serviceHandler.homeWidgets(context);
-    final isOffline = serviceHandler.serviceType.value == ServicesType.offline;
+    final serviceType = serviceHandler.serviceType.value;
+    final isOffline = serviceType == ServicesType.offline;
     final localSections = <Widget>[
-      if (!isOffline) _buildNewEpisodesSection(),
+      if (serviceType.supportsAnime && !isOffline) _buildNewEpisodesSection(),
       _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
     if (isOffline) {
       insertionIndex = baseWidgets.length;
-    } else if (serviceHandler.serviceType.value == ServicesType.simkl) {
+    } else if (serviceType == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
+    } else if (serviceType == ServicesType.mangabaka ||
+        serviceType == ServicesType.mangaupdates) {
+      insertionIndex = baseWidgets.length;
     } else if (!serviceHandler.isLoggedIn.value ||
-        serviceHandler.serviceType.value == ServicesType.extensions) {
+        serviceType == ServicesType.extensions) {
       insertionIndex = 0;
     } else {
       insertionIndex = 2;
@@ -315,7 +319,9 @@ class _HomePageState extends State<HomePage> {
 
     return RefreshIndicator(
       onRefresh: () {
-        if (serviceHandler.serviceType.value != ServicesType.offline &&
+        final currentService = serviceHandler.serviceType.value;
+        if (currentService != ServicesType.offline &&
+            currentService != ServicesType.extensions &&
             !serviceHandler.isLoggedIn.value) {
           snackBar(context.l10n.wWhatAreYouDoingStep, duration: 1200);
         }

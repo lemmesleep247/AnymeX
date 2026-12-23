@@ -271,7 +271,8 @@ Header _buildHeaderFromType({
   VoidCallback? onSortPressed,
 }) {
   final profileData = Get.find<ServiceHandler>();
-  final isSimkl = profileData.serviceType.value == ServicesType.simkl;
+  final isSimkl = profileData.serviceType.value == ServicesType.simkl ||
+      profileData.serviceType.value == ServicesType.trakt;
 
   switch (type) {
     case PageType.home:
@@ -289,10 +290,18 @@ Header _buildHeaderFromType({
                       ServicesType.offline;
               if (isDesktop) {
                 if (isOffline) return const SizedBox.shrink();
+                final currentService =
+                    Get.find<ServiceHandler>().serviceType.value;
                 return HeaderActionButton(
                   icon: IconlyLight.search,
                   onTap: () => navigate(
-                    () => const SearchPage(searchTerm: '', isManga: false),
+                    () => SearchPage(
+                      searchTerm: '',
+                      isManga: !currentService.supportsAnime,
+                      type: currentService.supportsAnime
+                          ? ItemType.anime
+                          : ItemType.manga,
+                    ),
                   ),
                 );
               }

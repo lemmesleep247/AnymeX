@@ -44,6 +44,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val THUMBNAIL_TIMEOUT_MS = 8000L
     private val THUMBNAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
+    private val logcatExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private var pipAutoEnterEnabled = false
 
     private val ACTION_PLAY = "com.ryan.anymex.PIP_PLAY"
@@ -110,6 +112,30 @@ class MainActivity : FlutterFragmentActivity() {
                 "consumeCrashReport" -> {
                     result.success(CrashDetector.consumeCrashReport(applicationContext))
                 }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.ryan.anymex/logcat").setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<String, Any?> ?: emptyMap()
+            when (call.method) {
+                "getStatus" -> result.success(LogcatCollector.getStatus(applicationContext))
+                "readLogcat", "clearLogcat", "getProcessExits" -> logcatExecutor.execute {
+                    val payload: Any = try {
+                        when (call.method) {
+                            "readLogcat" -> LogcatCollector.readLogcat(applicationContext, args)
+                            "clearLogcat" -> LogcatCollector.clearLogcat(applicationContext, args)
+                            else -> LogcatCollector.getProcessExits(applicationContext)
+                        }
+                    } catch (t: Throwable) {
+                        mapOf<String, Any>(
+                            "success" to false,
+                            "error" to (t.message ?: t.javaClass.simpleName)
+                        )
+                    }
+                    runOnUiThread { result.success(payload) }
+                }
+                "openDeveloperOptions" -> result.success(LogcatCollector.openDeveloperOptions(applicationContext))
                 else -> result.notImplemented()
             }
         }
@@ -310,6 +336,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        logcatExecutor.shutdownNow()
         super.onDestroy()
         try {
             unregisterReceiver(pipReceiver)
