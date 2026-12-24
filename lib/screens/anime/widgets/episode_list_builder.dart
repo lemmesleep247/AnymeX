@@ -62,6 +62,7 @@ class EpisodeListBuilder extends StatefulWidget {
     this.isSeasonLoading = false,
     this.onSeasonSelected,
     this.onSettingsTap,
+    this.onEpisodeOpened,
   });
 
   final List<Episode> episodeList;
@@ -72,6 +73,10 @@ class EpisodeListBuilder extends StatefulWidget {
   final bool isSeasonLoading;
   final ValueChanged<XSeason>? onSeasonSelected;
   final VoidCallback? onSettingsTap;
+
+  /// Called when the user opens an episode (tap/select/downloaded play),
+  /// so the details page can keep the current episode number in sync.
+  final ValueChanged<Episode>? onEpisodeOpened;
 
   static Future<void> showServerSheet(
     BuildContext context, {
@@ -528,6 +533,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   }
 
   Future<void> fetchServers(Episode ep, {bool bypassDialog = false}) async {
+    widget.onEpisodeOpened?.call(ep);
     final mediaData =
         widget.anilistData ?? Media(serviceType: ServicesType.extensions);
     await EpisodeListBuilder.showServerSheet(
@@ -1038,9 +1044,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
 
   Widget _buildSeasonDropdown(BuildContext context) {
     final currentSeason = widget.selectedSeason ?? widget.seasons.first;
-    final currentLabel = (currentSeason.title?.isNotEmpty ?? false)
-        ? currentSeason.title!
-        : 'Season ${currentSeason.seasonNumber ?? ''}';
+    final currentLabel = formatSeasonDisplayLabel(
+      title: currentSeason.title,
+      seasonNumber: currentSeason.seasonNumber,
+    );
     final currentCover = currentSeason.cover;
     final Widget? pillLeading = widget.isSeasonLoading
         ? SizedBox(
@@ -1070,14 +1077,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         final isSelected = season.url == currentSeason.url &&
             season.title == currentSeason.title &&
             season.seasonNumber == currentSeason.seasonNumber;
-        final label = (season.title?.isNotEmpty ?? false)
-            ? season.title!
-            : 'Season ${season.seasonNumber ?? ''}';
+        final label = formatSeasonDisplayLabel(
+          title: season.title,
+          seasonNumber: season.seasonNumber,
+        );
         final cover = season.cover;
-        final sub = season.seasonNumber != null &&
-                !label.toLowerCase().contains('season ${season.seasonNumber}')
-            ? 'Season ${season.seasonNumber}'
-            : null;
+        final sub = formatSeasonSubtitle(
+          displayLabel: label,
+          seasonNumber: season.seasonNumber,
+        );
 
         return AnymeXMenuItem<XSeason>(
           title: label,
@@ -1189,10 +1197,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
 
                           final currentValue =
                               selectedSortValues[section.key] ?? values.first;
-                          final currentLabel = section.labelPrefix.isNotEmpty &&
-                                  section.labelPrefix != "Type"
-                              ? '${section.labelPrefix} $currentValue'
-                              : currentValue;
+                          final currentLabel = formatEpisodeSortLabel(
+                            section.labelPrefix,
+                            currentValue,
+                          );
 
                           return Padding(
                             padding: const EdgeInsets.only(right: 8),
@@ -1202,11 +1210,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                               items: values.map((val) {
                                 final isSelected =
                                     selectedSortValues[section.key] == val;
-                                final displayLabel =
-                                    section.labelPrefix.isNotEmpty &&
-                                            section.labelPrefix != "Type"
-                                        ? '${section.labelPrefix} $val'
-                                        : val;
+                                final displayLabel = formatEpisodeSortLabel(
+                                  section.labelPrefix,
+                                  val,
+                                );
                                 return AnymeXMenuItem<String>(
                                   title: displayLabel,
                                   value: val,
@@ -1567,6 +1574,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     String extName,
     String mediaTitle,
   ) async {
+    widget.onEpisodeOpened?.call(item.episode);
     final meta =
         await downloadController.ensureMediaMetaLoaded(extName, mediaTitle) ??
             await downloadController.getMediaMeta(extName, mediaTitle) ??

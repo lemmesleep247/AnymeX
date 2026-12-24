@@ -17,8 +17,9 @@ import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.
 import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/screens/anime/widgets/episode_section.dart';
 import 'package:anymex/screens/manga/widgets/chapter_section.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/function.dart' hide StringExtensions;
 import 'package:anymex/utils/ui_extensions/sizing.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
@@ -101,28 +102,46 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   CommentSectionController get _commentController {
     final media = widget.media;
-    final tag = media.uniqueId;
-    if (Get.isRegistered<CommentSectionController>(tag: tag)) {
-      return Get.find<CommentSectionController>(tag: tag);
-    }
-    final preloaded = CommentPreloader.to.getPreloadedController(tag);
-    if (preloaded != null) {
-      if (preloaded.initialProgress != controller.mediaProgress.value) {
-        preloaded.updateProgress(controller.mediaProgress.value);
-      }
-      return preloaded;
+    final progress = controller.currentContentProgress.value;
+    final existing = _findCommentController();
+    if (existing != null) {
+      _syncCommentProgress(existing, progress);
+      return existing;
     }
     return Get.put(
       CommentSectionController(
         media: media,
-        initialProgress: controller.mediaProgress.value,
+        initialProgress: progress,
       ),
-      tag: tag,
+      tag: media.uniqueId,
     );
+  }
+
+  CommentSectionController? _findCommentController() {
+    final tag = widget.media.uniqueId;
+    if (Get.isRegistered<CommentSectionController>(tag: tag)) {
+      return Get.find<CommentSectionController>(tag: tag);
+    }
+    return CommentPreloader.to.getPreloadedController(tag);
+  }
+
+  /// Applies the current chapter/episode to the comment tag after the frame,
+  /// so the reactive update never runs during a build.
+  void _syncCommentProgress(CommentSectionController ctrl, int progress) {
+    if (ctrl.initialProgress == progress) return;
+    if (_pendingCommentProgress == progress) return;
+    _pendingCommentProgress = progress;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _pendingCommentProgress = null;
+      if (!mounted) return;
+      ctrl.updateProgress(progress);
+    });
   }
 
   String? _lastExtractedUrl;
   Worker? _mediaColorWorker;
+  Worker? _commentProgressWorker;
+  int? _pendingCommentProgress;
 
   void _resolveDynamicColor(Media media, {bool allowExtract = false}) {
     final usePoster = settingsController.usePosterForBlur;
@@ -224,6 +243,17 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         _resolveDynamicColor(m, allowExtract: true);
       }
     });
+    // Keep the comment tag in sync with the current episode/chapter.
+    // Listening to the reactive progress (instead of offlineMedia) also
+    // picks up progress edits made on the info tab and episode/chapter
+    // selections in the lists, which don't touch the offline record.
+    _commentProgressWorker =
+        ever(controller.currentContentProgress, (progress) {
+      final commentCtrl = _findCommentController();
+      if (commentCtrl != null) {
+        _syncCommentProgress(commentCtrl, progress);
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final route = ModalRoute.of(context);
       if (route != null && route.animation != null) {
@@ -263,6 +293,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     _showScrolledTitle.dispose();
     _tabTransitionController.dispose();
     _mediaColorWorker?.dispose();
+    _commentProgressWorker?.dispose();
     Get.delete<MediaDetailsController>(tag: widget.tag);
     final isPreloaded = CommentPreloader.to.isPreloaded(widget.media.uniqueId);
     if (!isPreloaded &&
@@ -1073,18 +1104,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     final colorScheme = Theme.of(context).colorScheme;
     final media = controller.media.value;
 
-    final String formatName;
-    switch (media.mediaType) {
-      case ItemType.anime:
-        formatName = 'Anime';
-        break;
-      case ItemType.novel:
-        formatName = 'Novel';
-        break;
-      default:
-        formatName = 'Manga';
-        break;
-    }
+    final formatName = StringExtensions(media.mediaType.name).capitalize();
 
     return SliverMainAxisGroup(
       slivers: [
@@ -1372,7 +1392,8 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         final hasSpecificTitle = rawEpTitle.isNotEmpty &&
             !rawEpTitle.toLowerCase().startsWith('episode');
         titleText = hasSpecificTitle
-            ? context.l10n.epShortWithTitle(episodeNumber.toString(), rawEpTitle)
+            ? context.l10n
+                .epShortWithTitle(episodeNumber.toString(), rawEpTitle)
             : 'Episode $episodeNumber';
         imageUrl = ep.thumbnail?.isNotEmpty == true
             ? ep.thumbnail!
@@ -1380,6 +1401,8 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         progressVal = controller.getEpisodeProgress(ep);
         onTap = () async {
           HapticFeedback.lightImpact();
+          controller.bumpCurrentContentProgress(
+              (double.tryParse(ep.number) ?? 0).toInt());
           await EpisodeListBuilder.showServerSheet(
             context,
             episode: ep,
@@ -1406,6 +1429,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         progressVal = controller.getChapterProgress(ch);
         onTap = () async {
           HapticFeedback.lightImpact();
+          controller.bumpCurrentContentProgress(ch.number?.toInt() ?? 0);
           final activeSource = controller.activeSource.value;
           final isLocal =
               LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
