@@ -43,6 +43,12 @@ enum SimklSearchCategory { anime, movie, show }
 
 class SimklService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        season: true,
+      );
   http.Client get _client => NetworkManager.instance.compatibleClient;
   final api = SimklApi();
   RxList<Media> trendingMovies = <Media>[].obs;
@@ -159,6 +165,18 @@ class SimklService extends GetxController
         builder: () => const SizedBox.shrink(),
       );
     }
+    registry.register(
+      scope: _homeScope,
+      id: 'Movies List Button',
+      title: 'Movies List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Series List Button',
+      title: 'Series List Button',
+      builder: () => const SizedBox.shrink(),
+    );
 
     registry.register(
       scope: _movieScope,
@@ -528,6 +546,11 @@ class SimklService extends GetxController
           trendingSeries.length;
           animeList.length;
           mangaList.length;
+          final showMovies =
+              SectionRegistry.to.isEnabled(_homeScope, 'Movies List Button');
+          final showSeries =
+              SectionRegistry.to.isEnabled(_homeScope, 'Series List Button');
+          if (!showMovies && !showSeries) return const SizedBox.shrink();
           return LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth > 600;
@@ -538,30 +561,32 @@ class SimklService extends GetxController
               return Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ImageButton(
-                    width: itemWidth,
-                    height: buttonHeight,
-                    tagIcon: Icons.movie_filter_outlined,
-                    subText: '${animeList.length} items',
-                    buttonText: context.l10n.moviesList,
-                    backgroundImage: trendingMovies
-                            .firstWhere(
-                              (e) => e.cover != null,
-                              orElse: () => Media(
-                                  cover: '', serviceType: ServicesType.simkl),
-                            )
-                            .cover ??
-                        '',
-                    borderRadius: 16.multiplyRadius(),
-                    onPressed: () {
-                      navigate(() => AnimeList(
-                            title: context.l10n.movies,
-                            data: animeList.value.removeDupes(),
-                          ));
-                    },
-                  ),
-                  const SizedBox(width: 15),
-                  ImageButton(
+                  if (showMovies)
+                    ImageButton(
+                      width: itemWidth,
+                      height: buttonHeight,
+                      tagIcon: Icons.movie_filter_outlined,
+                      subText: '${animeList.length} items',
+                      buttonText: context.l10n.moviesList,
+                      backgroundImage: trendingMovies
+                              .firstWhere(
+                                (e) => e.cover != null,
+                                orElse: () => Media(
+                                    cover: '', serviceType: ServicesType.simkl),
+                              )
+                              .cover ??
+                          '',
+                      borderRadius: 16.multiplyRadius(),
+                      onPressed: () {
+                        navigate(() => AnimeList(
+                              title: context.l10n.movies,
+                              data: animeList.value.removeDupes(),
+                            ));
+                      },
+                    ),
+                  if (showMovies && showSeries) const SizedBox(width: 15),
+                  if (showSeries)
+                    ImageButton(
                     width: itemWidth,
                     height: buttonHeight,
                     tagIcon: Icons.movie_filter_outlined,
